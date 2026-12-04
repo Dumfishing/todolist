@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TodoList</title>
+<style>
+  body { font-family: system-ui, "Microsoft YaHei", sans-serif; max-width: 640px; margin: 24px auto; padding: 0 12px; }
+  h1 { font-size: 22px; } h2 { font-size: 16px; margin-top: 24px; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+  input { padding: 6px; margin: 2px 4px 2px 0; border: 1px solid #ccc; border-radius: 4px; }
+  button { padding: 6px 12px; margin: 4px 4px 4px 0; cursor: pointer; }
+  #msg { min-height: 20px; margin: 8px 0; font-size: 14px; }
+  .ok { color: #0a7a34; } .err { color: #b3261e; }
+  ul { list-style: none; padding: 0; }
+  li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #eee; }
+  li .title { flex: 1; }
+  li .done { text-decoration: line-through; color: #888; }
+  .hint { color: #666; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<h1>TodoList</h1>
+<div id="msg"></div>
+
+<section id="auth">
+  <h2>登录</h2>
+  <input id="loginUser" placeholder="用户名" autocomplete="username">
+  <input id="loginPass" type="password" placeholder="密码" autocomplete="current-password">
+  <button onclick="login()">登录</button>
+
+  <h2>注册</h2>
+  <input id="regUser" placeholder="用户名（3-32）">
+  <input id="regPass" type="password" placeholder="密码（6-32）">
+  <input id="regNick" placeholder="昵称（可选）">
+  <button onclick="register()">注册</button>
+</section>
+
+<section id="app" hidden>
+  <p>当前用户：<b id="who"></b> <button onclick="logout()">退出</button></p>
+
+  <h2>我的资料</h2>
+  <input id="nick" placeholder="昵称">
+  <input id="email" placeholder="邮箱">
+  <button onclick="saveProfile()">保存资料</button>
+
+  <h2>修改密码</h2>
+  <input id="oldPass" type="password" placeholder="原密码">
+  <input id="newPass" type="password" placeholder="新密码（6-32）">
+  <button onclick="changePassword()">修改密码</button>
+
+  <h2>我的待办</h2>
+  <input id="newTitle" placeholder="标题">
+  <input id="newContent" placeholder="内容（可选）">
+  <button onclick="createTodo()">新增</button>
+  <p class="hint">勾选 = 标记完成；点“删除”会真的从数据库删掉。</p>
+  <ul id="todos"></ul>
+</section>
+
+<script>
+const msg = document.getElementById('msg');
+
+function show(text, ok) {
+  msg.textContent = text;
+  msg.className = ok ? 'ok' : 'err';
+}
+
+async function api(path, method = 'GET', body) {
+  const res = await fetch(path, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  let data = null;
+  try { data = await res.json(); } catch (e) { }
+  return { status: res.status, data };
+}
+
+async function refresh() {
+  const r = await api('/api/users/me');
+  if (r.status === 200) {
+    document.getElementById('auth').hidden = true;
+    document.getElementById('app').hidden = false;
+    document.getElementById('who').textContent = r.data.username;
+    document.getElementById('nick').value = r.data.nickname || '';
+    document.getElementById('email').value = r.data.email || '';
+    loadTodos();
+  } else {
+    document.getElementById('auth').hidden = false;
+    document.getElementById('app').hidden = true;
+  }
+}
+
+async function register() {
+  const body = {
+    username: document.getElementById('regUser').value.trim(),
+    password: document.getElementById('regPass').value,
+    nickname: document.getElementById('regNick').value.trim() || null
+  };
+  const r = await api('/api/users/register', 'POST', body);
+  if (r.status === 200) show('注册成功，请登录', true);
+  else if (r.status === 409) show('用户名已被占用', false);
+  else show('注册失败：' + r.status + '（检查用户名 3-32、密码 6-32）', false);
+}
+
+async function login() {
+  const body = {
+    username: document.getElementById('loginUser').value.trim(),
+    password: document.getElementById('loginPass').value
+  };
+  const r = await api('/api/users/login', 'POST', body);
+  if (r.status === 200) { show('登录成功', true); refresh(); }
+  else show('用户名或密码不正确', false);
+}
+
+async function logout() {
+  await api('/api/users/logout', 'POST');
+  show('已退出', true);
+  refresh();
+}
+
+async function saveProfile() {
+  const body = {
+    nickname: document.getElementById('nick').value.trim() || null,
+    email: document.getElementById('email').value.trim() || null
+  };
+  const r = await api('/api/users/me', 'PUT', body);
+  if (r.status === 200) show('资料已保存', true);
+  else show('保存失败：' + r.status, false);
+}
+
+async function changePassword() {
+  const body = {
+    oldPassword: document.getElementById('oldPass').value,
+    newPassword: document.getElementById('newPass').value
+  };
+  const r = await api('/api/users/me/password', 'PUT', body);
+  if (r.status === 200) { show('密码已修改，请用新密码登录', true); document.getElementById('oldPass').value = ''; document.getElementById('newPass').value = ''; }
+  else if (r.status === 400) show('原密码不正确（或新密码不足 6 位）', false);
+  else show('修改失败：' + r.status, false);
+}
+
+async function createTodo() {
+  const body = {
+    title: document.getElementById('newTitle').value.trim(),
+    content: document.getElementById('newContent').value.trim() || null
+  };
+  if (!body.title) { show('标题不能为空', false); return; }
+  const r = await api('/api/todos', 'POST', body);
+  if (r.status === 200) {
+    document.getElementById('newTitle').value = '';
+    document.getElementById('newContent').value = '';
+    show('已新增', true);
+    loadTodos();
+  } else if (r.status === 400) show('标题不能为空或过长', false);
+  else if (r.status === 401) { show('登录已失效，请重新登录', false); refresh(); }
+  else show('新增失败：' + r.status, false);
+}
+
+async function loadTodos() {
+  const r = await api('/api/todos');
+  if (r.status !== 200) { show('加载待办失败：' + r.status, false); return; }
+  const ul = document.getElementById('todos');
+  ul.textContent = '';
+  if (r.data.length === 0) {
+    const li = document.createElement('li');
+    li.textContent = '还没有待办';
+    li.className = 'hint';
+    ul.appendChild(li);
+    return;
+  }
+  for (const t of r.data) {
+    const li = document.createElement('li');
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = !!t.completed;
+    cb.onchange = () => toggle(t);
+
+    const span = document.createElement('span');
+    span.className = 'title' + (t.completed ? ' done' : '');
+    span.textContent = t.title + (t.content ? '（' + t.content + '）' : '');
+
+    const del = document.createElement('button');
+    del.textContent = '删除';
+    del.onclick = () => removeTodo(t.id);
+
+    li.appendChild(cb);
+    li.appendChild(span);
+    li.appendChild(del);
+    ul.appendChild(li);
+  }
+}
+
+async function toggle(t) {
+  const r = await api('/api/todos/' + t.id + '/completed', 'PATCH', { completed: !t.completed });
+  if (r.status === 200) loadTodos();
+  else show('更新失败：' + r.status, false);
+}
+
+async function removeTodo(id) {
+  if (!confirm('确定删除这条待办？')) return;
+  const r = await api('/api/todos/' + id, 'DELETE');
+  if (r.status === 200 || r.status === 204) { show('已删除', true); loadTodos(); }
+  else if (r.status === 404) { show('这条待办不存在（或不属于你）', false); loadTodos(); }
+  else show('删除失败：' + r.status, false);
+}
+
+refresh();
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# 构建产物
+target/
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# 本地配置（可能含密码），不要提交
+application-local.yml
+application-local.properties
+
+# 运行产物 / 临时文件
+out.txt
+*.log
+
+cookies.txt

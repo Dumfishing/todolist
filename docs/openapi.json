@@ -1,0 +1,77 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "TodoList API", "version": "1.0.0", "description": "西二在线 第二轮 TodoList；Session + Cookie 鉴权" },
+  "servers": [{ "url": "http://localhost:8080" }],
+  "paths": {
+    "/api/users/register": {
+      "post": {
+        "summary": "注册",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegisterRequest" } } } },
+        "responses": { "200": { "description": "注册成功" }, "400": { "description": "参数不合法" }, "409": { "description": "用户名已存在" } }
+      }
+    },
+    "/api/users/login": {
+      "post": {
+        "summary": "登录",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginRequest" } } } },
+        "responses": { "200": { "description": "登录成功，返回 Set-Cookie: JSESSIONID" }, "401": { "description": "用户名或密码错误" } }
+      }
+    },
+    "/api/users/logout": {
+      "post": { "summary": "退出", "responses": { "200": { "description": "会话已销毁" } } }
+    },
+    "/api/users/me": {
+      "get": { "summary": "当前用户", "responses": { "200": { "description": "用户信息" }, "401": { "description": "未登录" } } },
+      "put": {
+        "summary": "修改昵称/邮箱",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateProfileRequest" } } } },
+        "responses": { "200": { "description": "修改后的用户" }, "401": { "description": "未登录" } }
+      }
+    },
+    "/api/users/me/password": {
+      "put": {
+        "summary": "修改密码",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChangePasswordRequest" } } } },
+        "responses": { "200": { "description": "修改成功" }, "400": { "description": "原密码错误或新密码不合法" }, "401": { "description": "未登录" } }
+      }
+    },
+    "/api/todos": {
+      "get": { "summary": "我的待办列表", "responses": { "200": { "description": "数组" }, "401": { "description": "未登录" } } },
+      "post": {
+        "summary": "新建待办",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TodoRequest" } } } },
+        "responses": { "200": { "description": "新建的待办" }, "400": { "description": "标题为空/过长" }, "401": { "description": "未登录" } }
+      }
+    },
+    "/api/todos/{id}": {
+      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64" } }],
+      "get": { "summary": "待办详情", "responses": { "200": { "description": "待办" }, "401": { "description": "未登录" }, "404": { "description": "不存在或不属于当前用户" } } },
+      "put": {
+        "summary": "修改待办",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TodoRequest" } } } },
+        "responses": { "200": { "description": "修改后的待办" }, "400": { "description": "参数不合法" }, "401": { "description": "未登录" }, "404": { "description": "不存在或不属于当前用户" } }
+      },
+      "delete": { "summary": "删除待办", "responses": { "200": { "description": "删除成功" }, "401": { "description": "未登录" }, "404": { "description": "不存在或不属于当前用户" } } }
+    },
+    "/api/todos/{id}/completed": {
+      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64" } }],
+      "patch": {
+        "summary": "标记完成/未完成",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CompletedRequest" } } } },
+        "responses": { "200": { "description": "修改后的待办" }, "401": { "description": "未登录" }, "404": { "description": "不存在或不属于当前用户" } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "RegisterRequest": { "type": "object", "required": ["username", "password"], "properties": { "username": { "type": "string", "minLength": 3, "maxLength": 32 }, "password": { "type": "string", "minLength": 6, "maxLength": 32 }, "nickname": { "type": "string", "maxLength": 32 } } },
+      "LoginRequest": { "type": "object", "required": ["username", "password"], "properties": { "username": { "type": "string" }, "password": { "type": "string" } } },
+      "UpdateProfileRequest": { "type": "object", "properties": { "nickname": { "type": "string", "maxLength": 32 }, "email": { "type": "string", "maxLength": 128 } } },
+      "ChangePasswordRequest": { "type": "object", "required": ["oldPassword", "newPassword"], "properties": { "oldPassword": { "type": "string" }, "newPassword": { "type": "string", "minLength": 6, "maxLength": 32 } } },
+      "TodoRequest": { "type": "object", "required": ["title"], "properties": { "title": { "type": "string", "maxLength": 100 }, "content": { "type": "string", "maxLength": 1000 } } },
+      "CompletedRequest": { "type": "object", "required": ["completed"], "properties": { "completed": { "type": "boolean" } } },
+      "User": { "type": "object", "properties": { "id": { "type": "integer", "format": "int64" }, "username": { "type": "string" }, "nickname": { "type": "string" }, "email": { "type": "string" }, "createdAt": { "type": "string" }, "updatedAt": { "type": "string" } } },
+      "Todo": { "type": "object", "properties": { "id": { "type": "integer", "format": "int64" }, "userId": { "type": "integer", "format": "int64" }, "title": { "type": "string" }, "content": { "type": "string" }, "completed": { "type": "boolean" }, "createdAt": { "type": "string" }, "updatedAt": { "type": "string" } } }
+    }
+  }
+}
