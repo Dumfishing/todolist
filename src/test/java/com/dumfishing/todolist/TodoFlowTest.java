@@ -173,7 +173,6 @@ class TodoFlowTest {
         mvc.perform(delete("/api/todos/" + aliceTodoId).session(bob))
                 .andExpect(status().isNotFound());
 
-        // 原主人仍然能访问，证明数据没被删
         mvc.perform(get("/api/todos/" + aliceTodoId).session(alice))
                 .andExpect(status().isOk());
     }
@@ -194,14 +193,12 @@ class TodoFlowTest {
                         .content("{\"oldPassword\":\"" + PASSWORD + "\",\"newPassword\":\"newpass456\"}"))
                 .andExpect(status().isOk());
 
-        // 旧密码登录应当失败
         String username = om.readTree(mvc.perform(get("/api/users/me").session(session))
                 .andReturn().getResponse().getContentAsString()).get("username").asText();
         mvc.perform(post("/api/users/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"" + username + "\",\"password\":\"" + PASSWORD + "\"}"))
                 .andExpect(status().isUnauthorized());
-        // 新密码登录成功
         mvc.perform(post("/api/users/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"" + username + "\",\"password\":\"newpass456\"}"))
@@ -214,14 +211,10 @@ class TodoFlowTest {
         MockHttpSession session = loginNewUser();
         assertFalse(session.isInvalid(), "登录后会话应当是有效的");
 
-        // 退出：服务端执行 session.invalidate()
         mvc.perform(post("/api/users/logout").session(session)).andExpect(status().isOk());
 
-        // 关键断言：服务端那个会话对象已经被销毁
-        //（浏览器再拿旧 JSESSIONID 过来，就等同"没有会话"，即 401）
         assertTrue(session.isInvalid(), "退出后服务端应销毁会话");
 
-        // 没有会话访问受保护接口 → 401
         mvc.perform(get("/api/todos")).andExpect(status().isUnauthorized());
     }
 }

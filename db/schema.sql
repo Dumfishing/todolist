@@ -1,6 +1,4 @@
--- 第二轮 TodoList · 建表脚本
--- 用途：空数据库一键初始化（幂等，可重复执行）
--- 执行：mysql -uroot -p < schema.sql    或   在 mysql 客户端里 source schema.sql
+--  TodoList · 建表脚本
 
 CREATE DATABASE IF NOT EXISTS todo_dev
     DEFAULT CHARACTER SET utf8mb4

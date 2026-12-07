@@ -6,14 +6,14 @@ import com.baomidou.mybatisplus.annotation.TableName;
 
 import java.time.LocalDateTime;
 
-@TableName("todos")                     // 对应哪张表
+@TableName("todos")
 public class Todo {
-    @TableId(type = IdType.AUTO)        // 主键自增
+    @TableId(type = IdType.AUTO)
     private Long id;
-    private Long userId;                // 数据库 user_id → 自动映射成 userId
+    private Long userId;
     private String title;
     private String content;
-    private Boolean completed;          // TINYINT 0/1 → false/true
+    private Boolean completed;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
