@@ -56,7 +56,7 @@ public class UserController {
     public void logout(HttpSession session) {
         session.invalidate();
     }
-    
+
     private Long currentUserId(HttpSession session) {
         Long userId = (Long) session.getAttribute("userId");
         if (userId == null) {
